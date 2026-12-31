@@ -19,8 +19,10 @@ const tglPendek = (k) => { const [y, m, d] = k.split('-'); return +d + ' ' + BLN
 const cicilan = (u) => Object.entries(u.cicil || {}).filter(([, c]) => !c.hapus).sort(([, a], [, b]) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.buat - b.buat));
 const dibayar = (u) => cicilan(u).reduce((n, [, c]) => n + (c.pinjam ? 0 : c.v), u.bayar || 0);
 // Cicilan keberapa, dihitung dari uang yang sudah masuk, supaya cocok dengan sisa bulannya.
-const cicilanKe = (u, sebelum, v) => {
-  const b = Math.max(1, u.bulan), semua = Math.ceil(u.jumlah / b), akhir = sebelum + v, lunas = akhir >= u.jumlah;
+// Tanpa cicilan per bulan, nominalnya bebas, jadi yang dihitung urutan pembayarannya.
+const cicilanKe = (u, sebelum, v, urut) => {
+  if (!u.bulan) return 'Pembayaran ke-' + urut + (sebelum + v >= u.jumlah ? ', lunas' : '');
+  const b = u.bulan, semua = Math.ceil(u.jumlah / b), akhir = sebelum + v, lunas = akhir >= u.jumlah;
   const z = lunas ? semua : Math.min(semua, Math.max(Math.round(akhir / b), Math.floor(sebelum / b) + 1)), a = Math.min(z, Math.round(sebelum / b) + 1);
   return 'Cicilan ke-' + (a < z ? a + ' sampai ' + z : z) + ' dari ' + semua + (!lunas && akhir / b < z - 0.1 ? ', sebagian' : '');
 };
@@ -264,7 +266,7 @@ class App extends Component {
       kolom: [...(id ? [] : [{ k: 'jenis', l: 'Jenis', jenis: 'pilih', isi: [['utang', 'Utang'], ['piutang', 'Piutang (uang saya yang dipinjam orang)'], ['tabungan', 'Tabungan'], ['aset', 'Aset']] }]),
         { k: 'n', l: (v) => v.jenis === 'piutang' ? 'Siapa yang meminjam?' : 'Nama', p: jenis === 'piutang' ? 'Nama peminjam' : 'Contoh: Dana darurat' },
         { k: 'jumlah', l: (v) => ({ utang: 'Jumlah utang seluruhnya (Rp)', piutang: 'Jumlah yang dipinjam (Rp)', tabungan: 'Saldo sekarang (Rp)', aset: 'Perkiraan nilai (Rp)' }[v.jenis]), jenis: 'uang' },
-        { k: 'bayar', l: 'Sudah dibayar sebelum dicatat di sini (Rp)', jenis: 'uang', p: '0', bila: J('utang') }, { k: 'bulan', l: 'Cicilan per bulan (Rp)', jenis: 'uang', bila: J('utang') },
+        { k: 'bayar', l: 'Sudah dibayar sebelum dicatat di sini (Rp)', jenis: 'uang', p: '0', bila: J('utang') }, { k: 'bulan', l: 'Cicilan per bulan (Rp), boleh dikosongkan', jenis: 'uang', p: 'Kosongkan kalau nominalnya bebas', bila: J('utang') },
         { k: 'bayar', l: 'Sudah dikembalikan sebelum dicatat di sini (Rp)', jenis: 'uang', p: '0', bila: J('piutang') },
         { k: 'tgl', l: 'Tanggal peminjaman', jenis: 'date', bila: pinjaman }, { k: 'akhir', l: 'Berakhir tanggal, boleh dikosongkan', jenis: 'date', bila: pinjaman }, { k: 'ket', l: 'Catatan, boleh dikosongkan', p: 'Contoh: untuk biaya sekolah', bila: pinjaman },
         { k: 'tuju', l: 'Target tabungan (Rp), boleh dikosongkan', jenis: 'uang', bila: J('tabungan') }],
@@ -274,7 +276,7 @@ class App extends Component {
         if (v.jenis !== 'tabungan' && !x.jumlah) return 'Jumlahnya belum diisi.';
         if (pinjaman(v)) {
           x.bayar = angka(v.bayar); x.tgl = v.tgl; x.akhir = v.akhir; x.ket = v.ket.trim();
-          if (v.jenis === 'utang') { x.bulan = angka(v.bulan); if (!x.bulan) return 'Cicilan per bulan belum diisi.'; }
+          if (v.jenis === 'utang') x.bulan = angka(v.bulan);
           const masuk = dibayar({ ...x, cicil: id ? this.D.uang[id].cicil : {} });
           if (masuk > x.jumlah) return 'Yang sudah dibayar, ' + rupiah(masuk) + ', lebih besar dari jumlah pinjamannya.';
           if (x.tgl && x.akhir && x.akhir < x.tgl) return 'Tanggal berakhir harus setelah tanggal peminjaman.';
@@ -299,12 +301,13 @@ class App extends Component {
     const u = this.D.uang[id], utang = u.jenis === 'utang', c = cid ? u.cicil[cid] : null, sisa = u.jumlah - dibayar(u);
     const pinjam = (v) => !utang && v.arah === 'tambah', urung = (x) => () => { Simpan.ubah('uang', id, x); this.setState({ kabar: null }); };
     // Yang sudah dibayar sampai tanggal itu, tanpa pembayaran yang sedang diisi.
-    const sebelum = (k, tgl) => cicilan(k).reduce((n, [i, x]) => n + (i === cid || x.pinjam || x.tgl > tgl || (c && x.tgl === tgl && x.buat > c.buat) ? 0 : x.v), k.bayar || 0);
+    const terdahulu = (k, tgl) => cicilan(k).filter(([i, x]) => !(i === cid || x.pinjam || x.tgl > tgl || (c && x.tgl === tgl && x.buat > c.buat)));
+    const ke = (k, tgl, n) => { const L = terdahulu(k, tgl); return cicilanKe(k, L.reduce((t, [, x]) => t + x.v, k.bayar || 0), n, L.length + 1); };
     this.buka({ judul: (c ? 'Ubah catatan ' : utang ? 'Bayar ' : 'Pinjaman ') + u.n,
-      nilai: { arah: c ? (c.pinjam ? 'tambah' : 'kembali') : sisa ? 'kembali' : 'tambah', v: ribuan(c ? c.v : utang ? Math.min(sisa, u.bulan) : sisa || ''), tgl: c ? c.tgl : kunci(new Date()) },
+      nilai: { arah: c ? (c.pinjam ? 'tambah' : 'kembali') : sisa ? 'kembali' : 'tambah', v: ribuan(c ? c.v : utang ? (u.bulan ? Math.min(sisa, u.bulan) : '') : sisa || ''), tgl: c ? c.tgl : kunci(new Date()) },
       kolom: [...(utang || c ? [] : [{ k: 'arah', l: 'Jenis', jenis: 'pilih', isi: [['kembali', 'Mengembalikan uang saya'], ['tambah', 'Meminjam lagi']] }]),
         { k: 'v', l: 'Jumlah (Rp)', jenis: 'uang' }, { k: 'tgl', l: (v) => pinjam(v) ? 'Tanggal peminjaman' : 'Tanggal pembayaran', jenis: 'date' }],
-      info: (v) => utang && angka(v.v) && v.tgl ? cicilanKe(u, sebelum(u, v.tgl), angka(v.v)) : '',
+      info: (v) => utang && angka(v.v) && v.tgl ? ke(u, v.tgl, angka(v.v)) : '',
       simpan: (v) => {
         const n = angka(v.v), kini = this.D.uang[id], lama = c ? c.v : 0;
         if (!n) return 'Jumlahnya belum diisi.';
@@ -321,7 +324,7 @@ class App extends Component {
         const batas = kini.jumlah - total + lama;
         if (n > batas) return 'Lebih besar dari sisa ' + (utang ? 'utang' : 'pinjaman') + ', ' + rupiah(batas) + '.';
         Simpan.ubah('uang', id, { cicil: { [i]: isi } });
-        if (!c) this.kabari((utang ? cicilanKe(kini, sebelum(kini, v.tgl), n) + ', ' : 'Pengembalian ') + rupiah(n) + ' dicatat.', urung({ cicil: { [i]: { hapus: true } } }));
+        if (!c) this.kabari((utang ? ke(kini, v.tgl, n) + ', ' : 'Pengembalian ') + rupiah(n) + ' dicatat.', urung({ cicil: { [i]: { hapus: true } } }));
       },
       hapus: c ? () => {
         const kini = this.D.uang[id], j = kini.jumlah - c.v;
@@ -332,9 +335,9 @@ class App extends Component {
   }
   // Riwayat pembayaran di kartu: terbaru di atas, yang lama dilipat.
   riwayat(id, u) {
-    let masuk = u.bayar || 0;
+    let masuk = u.bayar || 0, urut = 0;
     const L = cicilan(u).map(([i, c]) => {
-      const t = c.pinjam ? 'Meminjam lagi' : u.jenis === 'utang' ? cicilanKe(u, masuk, c.v) : 'Dikembalikan';
+      const t = c.pinjam ? 'Meminjam lagi' : u.jenis === 'utang' ? cicilanKe(u, masuk, c.v, ++urut) : 'Dikembalikan';
       if (!c.pinjam) masuk += c.v;
       return html`<div class="cicil" key=${i}><div><strong>${t}</strong><span>${tglPendek(c.tgl)}</span></div><b>${rupiah(c.v)}</b><button class="pensil" disabled=${!Simpan.siap()} onClick=${() => this.lbrCicil(id, i)} aria-label=${'Ubah ' + t + ', ' + tglPendek(c.tgl)}><${Ikon} d=${I.ubah} u=${16} /></button></div>`;
     }).reverse();
@@ -351,7 +354,7 @@ class App extends Component {
   tambahTugas(k) { return (t, jam) => Simpan.tambah('tugas', { t, jam: jam || '', tgl: k, d: false, buat: Date.now() }); }
   jurnal(k, f, v) { Simpan.ubah('hari', k, { jurnal: { [f]: v } }); }
   pilihSuasana() { return html`<div class="pilihan" role="group" aria-label="Suasana tampilan">${SUASANA.map((m) => html`<button class="kecil" aria-pressed=${this.state.suasana === m} onClick=${() => { lokal.tulis('planner2027.suasana', m); this.setState({ suasana: m }); }}>${besar(m)}</button>`)}</div>`; }
-  hutang(u) { const sisa = Math.max(0, u.jumlah - dibayar(u)), n = Math.ceil(sisa / Math.max(1, u.bulan)); return { sisa, n, semua: Math.ceil(u.jumlah / Math.max(1, u.bulan)) }; }
+  hutang(u) { const sisa = Math.max(0, u.jumlah - dibayar(u)), n = u.bulan ? Math.ceil(sisa / u.bulan) : 0; return { sisa, n, semua: u.bulan ? Math.ceil(u.jumlah / u.bulan) : 0 }; }
   uang(j) { return Object.entries(this.D.uang).filter(([, u]) => u.jenis === j).sort(([, a], [, b]) => a.buat - b.buat); }
 
   statusSimpan() {
@@ -392,7 +395,7 @@ class App extends Component {
         <label for="hSyukur">Apa yang paling saya syukuri hari ini?</label>
         <textarea id="hSyukur" rows="3" value=${(H.jurnal || {}).syukur || ''} onInput=${(e) => this.jurnal(hk, 'syukur', e.target.value)} placeholder="Satu kalimat saja sudah cukup"></textarea></div>
       <div><div class="antara"><h2>Utang yang tersisa</h2><button class="garis" onClick=${() => this.pergi('uang')}>Buka keuangan</button></div>
-        ${U.length ? html`<div class="jumlah">${rupiah(U.reduce((n, x) => n + x[2].sisa, 0))}</div>${aktif.length ? aktif.map(([id, u, h]) => html`<div class="data" key=${id}><span>${u.n}</span><strong>${h.n} bulan lagi</strong></div>`) : html`<p>Semua utang sudah lunas, alhamdulillah.</p>`}` : html`<${Kosong}>Belum ada utang yang dicatat.<//>`}</div>
+        ${U.length ? html`<div class="jumlah">${rupiah(U.reduce((n, x) => n + x[2].sisa, 0))}</div>${aktif.length ? aktif.map(([id, u, h]) => html`<div class="data" key=${id}><span>${u.n}</span><strong>${u.bulan ? h.n + ' bulan lagi' : rupiah(h.sisa)}</strong></div>`) : html`<p>Semua utang sudah lunas, alhamdulillah.</p>`}` : html`<${Kosong}>Belum ada utang yang dicatat.<//>`}</div>
     </section>`;
   }
 
@@ -484,8 +487,8 @@ class App extends Component {
       <div class="batang">${[['Aset', sA, 'acc'], ['Tabungan', sT, 'acc'], ['Piutang', sP, 'acc'], ['Sisa utang', sU, 'ink']].map(([n, v, c]) => html`<div><div class="data"><span>${n}</span><strong>${rupiah(v)}</strong></div><div class="satu" style=${{ width: v ? Math.max(1, v / mx * 100) + '%' : '3px', background: 'var(--' + c + ')' }}></div></div>`)}</div></section>
     <section class="ruang"><div class="antara"><h2>Utang yang harus dilunasi</h2><button class="garis" onClick=${() => this.lbrUang('utang')}>Tambah utang</button></div>
       ${U.length ? html`<div class="kisi">${U.map(([id, u, h]) => { const e = new Date(kini.getFullYear(), kini.getMonth() + h.n, 1); return html`<div class="kartu" key=${id}><div class="antara"><strong class="nm">${u.n}</strong>${Pensil('utang', id, u.n)}</div><div class="sub">Sisa utang</div><div class="sisa">${rupiah(h.sisa)}</div><${Jalur} v=${persen(u.jumlah - h.sisa, u.jumlah)} />
-        <div class="data"><span>Jumlah utang</span><strong>${rupiah(u.jumlah)}</strong></div><div class="data"><span>Cicilan per bulan</span><strong>${rupiah(u.bulan)}</strong></div><div class="data"><span>Sudah dibayar</span><strong>${rupiah(u.jumlah - h.sisa)}</strong></div><div class="data"><span>Sisa cicilan</span><strong>${h.n} dari ${h.semua} bulan</strong></div><div class="data"><span>Perkiraan lunas</span><strong>${h.n ? BLN[e.getMonth()] + ' ' + e.getFullYear() : 'Sudah lunas'}</strong></div>${this.masaPinjam(u)}${u.ket ? html`<p class="ketP">${u.ket}</p>` : null}
-        <button class="utama lebar" disabled=${!h.n || !Simpan.siap()} onClick=${() => this.lbrCicil(id)}>${h.n ? 'Catat pembayaran' : 'Lunas, alhamdulillah'}</button>${this.riwayat(id, u)}</div>`; })}</div>` : html`<${Kosong}>Belum ada utang yang dicatat. Isi jumlah dan cicilannya, sisa dan lama pelunasan dihitung otomatis.<//>`}</section>
+        <div class="data"><span>Jumlah utang</span><strong>${rupiah(u.jumlah)}</strong></div><div class="data"><span>Cicilan per bulan</span><strong>${u.bulan ? rupiah(u.bulan) : 'Nominal bebas'}</strong></div><div class="data"><span>Sudah dibayar</span><strong>${rupiah(u.jumlah - h.sisa)}</strong></div>${u.bulan ? html`<div class="data"><span>Sisa cicilan</span><strong>${h.n} dari ${h.semua} bulan</strong></div><div class="data"><span>Perkiraan lunas</span><strong>${h.n ? BLN[e.getMonth()] + ' ' + e.getFullYear() : 'Sudah lunas'}</strong></div>` : null}${this.masaPinjam(u)}${u.ket ? html`<p class="ketP">${u.ket}</p>` : null}
+        <button class="utama lebar" disabled=${!h.sisa || !Simpan.siap()} onClick=${() => this.lbrCicil(id)}>${h.sisa ? 'Catat pembayaran' : 'Lunas, alhamdulillah'}</button>${this.riwayat(id, u)}</div>`; })}</div>` : html`<${Kosong}>Belum ada utang yang dicatat. Isi jumlahnya, sisa utang dihitung otomatis. Cicilan per bulan boleh dikosongkan.<//>`}</section>
     <section class="ruang tanpa"><div class="antara"><h2>Piutang, uang saya yang dipinjam</h2><button class="garis" onClick=${() => this.lbrUang('piutang')}>Tambah piutang</button></div>
       ${P.length ? html`<div class="jumlah">${rupiah(sP)}</div><div class="sub">${nP ? 'Belum kembali, dari ' + nP + ' orang' : 'Semua sudah kembali, alhamdulillah'}</div>
       <div class="kisi">${P.map(([id, u, sisa]) => html`<div class="kartu" key=${id}><div class="antara"><strong class="nm">${u.n}</strong>${Pensil('piutang', id, u.n)}</div><div class="sub">Belum dikembalikan</div><div class="sisa">${rupiah(sisa)}</div><${Jalur} v=${persen(u.jumlah - sisa, u.jumlah)} />
