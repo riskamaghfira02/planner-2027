@@ -92,7 +92,7 @@ const Simpan = (() => {
       else if (kirim.op === 'set') await doc.set(kirim.data);
       else {
         const ada = await doc.get();
-        if (ada.exists) await doc.update(kirim.data);
+        if (ada.exists) await gabungkan(doc, kirim.data);
         else if (OTOMATIS[k]) await doc.set(kirim.data);
         // Selain itu: sudah dihapus di perangkat lain, jadi perubahannya tidak perlu dikirim.
         else kirim.op = 'hapus';
@@ -117,16 +117,16 @@ const Simpan = (() => {
     }
   }
   const lain = (jalur) => { const o = { ...antrean }; delete o[jalur]; return o; };
-  let tempat = null, adaSalinan = false;
+  let tempat = null, gabungkan = null, adaSalinan = false;
 
-  // gudang: { db, uid, tempat } dari pintu.js. Kosong berarti belum ada penyimpanan online.
+  // gudang: { db, uid, tempat, gabungkan } dari pintu.js. Kosong berarti belum ada penyimpanan online.
   async function mulai(cariGudang) {
     bacaLokal();
     segarkan();
     const lambat = setTimeout(() => { if (status === 'memuat') { status = 'terputus'; segarkan(); } }, 10000);
     const g = await cariGudang();
     if (!g) { clearTimeout(lambat); status = 'tidakada'; segarkan(); return; }
-    db = g.db; uid = g.uid; tempat = g.tempat;
+    db = g.db; uid = g.uid; tempat = g.tempat; gabungkan = g.gabungkan;
     // Antrean milik akun lain disisihkan, dan kembali saat akun itu masuk lagi.
     try {
       if (pemilik && pemilik !== uid) { localStorage.setItem(KUNCI + '.' + pemilik, JSON.stringify(antrean)); antrean = {}; localStorage.removeItem(KUNCI); }

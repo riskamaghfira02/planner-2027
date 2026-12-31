@@ -30,13 +30,14 @@ const Pintu = (() => {
       if (diClaude) {
         const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
         const uid = d && u ? await u.id() : null;
-        return uid ? { db: d, uid, tempat: (k) => 'data/users/' + uid + '/daftar/' + k } : null;
+        return uid ? { db: d, uid, tempat: (k) => 'data/users/' + uid + '/daftar/' + k, gabungkan: (doc, data) => doc.update(data) } : null;
       }
       if (!auth || !auth.currentUser) return null;
       const uid = auth.currentUser.uid;
       // Salinan di perangkat, supaya planner bisa dibuka tanpa internet.
       await db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-      return { db, uid, tempat: (k) => 'pengguna/' + uid + '/' + k, opsi: { includeMetadataChanges: true } };
+      // update() milik Firestore mengganti seluruh isi 'jurnal' atau 'shalat', jadi harus set dengan merge.
+      return { db, uid, tempat: (k) => 'pengguna/' + uid + '/' + k, gabungkan: (doc, data) => doc.set(data, { merge: true }), opsi: { includeMetadataChanges: true } };
     }
   };
 })();
