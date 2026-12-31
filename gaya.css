@@ -124,6 +124,10 @@ header.penuh { min-height: 506px; }
 .batang { display: flex; flex-direction: column; gap: 10px; } .satu { height: 14px; border-radius: 7px; }
 .kisi { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; margin-top: 14px; }
 .kartu { background: var(--card); border-radius: 18px; padding: 18px 20px 20px; } .kartu .data { font-size: 14px; } .kartu .antara { flex-wrap: nowrap; } .kartu .sub { margin: 4px 0 0; font-size: 14px; } .nm { font-size: 17px; overflow-wrap: anywhere; }
+.riwayat { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); } .riwayat h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.riwayat summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cicil { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 14px; } .cicil > div { flex: 1; min-width: 0; } .cicil div strong { display: block; font-weight: 600; } .cicil div span { color: var(--mute); } .cicil b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .cicil .pensil, .kosongP { width: 36px; flex: none; margin-right: -8px; }
+.info { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--soft); font-weight: 600; font-size: 15px; }
 .ketP { margin: 8px 0 0; font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
 .sisa { font: 600 31px/1.15 'Reem Kufi', sans-serif; }
 .tabung { padding: 12px 0; } .tabung .jalur { margin: 8px 0 0; } .tabung .antara { flex-wrap: nowrap; }
