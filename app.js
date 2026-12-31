@@ -120,14 +120,20 @@ function Taman({ f, home, sempit, w, mekar }) {
 }
 
 // ---------- Layar masuk ----------
+// Keluar otomatis setelah 5 menit tanpa sentuhan, ketikan, atau geseran. Waktunya dicatat di
+// perangkat, jadi tetap berlaku walaupun planner ditutup, dan sama untuk semua tab.
+const BATAS_DIAM = 5 * 60000, KUNCI_AKTIF = 'planner2027.aktif';
+const catatAktif = () => lokal.tulis(KUNCI_AKTIF, Date.now());
+const sisaDiam = () => { const t = lokal.baca(KUNCI_AKTIF, null); return t ? BATAS_DIAM - Math.max(0, Date.now() - t) : BATAS_DIAM; };
+
 class Masuk extends Component {
-  constructor() { super(); this.state = { cara: 'masuk', nama: '', email: '', sandi: '', salah: '', kabar: '', sibuk: false }; }
+  constructor() { super(); this.state = { cara: 'masuk', nama: '', email: '', sandi: '', salah: '', kabar: lokal.baca('planner2027.habis', false) ? 'Anda keluar otomatis karena 5 menit tidak ada aktivitas. Silakan masuk lagi.' : '', sibuk: false }; lokal.tulis('planner2027.habis', null); }
   async kirim(e) {
     e.preventDefault();
     const { cara, email, sandi, nama } = this.state;
     if (!email.trim()) return this.setState({ salah: 'Email belum diisi.' });
     if (cara !== 'lupa' && !sandi) return this.setState({ salah: 'Kata sandi belum diisi.' });
-    this.setState({ sibuk: true, salah: '', kabar: '' });
+    this.setState({ sibuk: true, salah: '', kabar: '' }); catatAktif();
     try {
       if (cara === 'lupa') { await Pintu.lupa(email.trim()); this.setState({ kabar: 'Kalau email itu terdaftar, tautan untuk membuat kata sandi baru sudah dikirim. Cek juga folder spam.', sibuk: false }); }
       else if (cara === 'daftar') { if (nama.trim()) lokal.tulis('planner2027.namaBaru', nama.trim()); await Pintu.daftar(email.trim(), sandi); }
@@ -179,8 +185,10 @@ class App extends Component {
     Simpan.dengar(() => this.forceUpdate());
     if (!Pintu.pakaiLogin) Simpan.mulai(Pintu.gudang);
     else if (Pintu.tersambung) Pintu.pantau((u) => {
-      if (!u) { if (this.pernah) location.reload(); else this.setState({ akses: 'masuk' }); return; }
+      if (!u) { this.usai = this.pernah; if (this.pernah) location.reload(); else this.setState({ akses: 'masuk' }); return; }
       if (this.pernah) return;
+      if (sisaDiam() <= 0) { this.habis(); return; }
+      this.jagaDiam();
       this.pernah = true; this.setState({ akses: 'buka', email: u.email || '' });
       Simpan.mulai(Pintu.gudang).then(() => {
         const n = lokal.baca('planner2027.namaBaru', null);
@@ -369,6 +377,21 @@ class App extends Component {
   ringkas(hk) {
     const T = this.tugasPada(hk), sisa = T.filter(([, t]) => !t.d).length, A = this.A;
     return (T.length ? (sisa ? sisa + ' tugas menunggu hari ini. ' : 'Semua tugas hari ini sudah selesai. ') : 'Belum ada tugas untuk hari ini. ') + (A.halaman && A.halaman < 604 ? "Bacaan Al-Qur'an lanjut di halaman " + (A.halaman + 1) + '.' : '');
+  }
+  jagaDiam() {
+    catatAktif(); let tulis = Date.now();
+    const cek = () => { const sisa = sisaDiam(); if (sisa <= 0) this.habis(); else { const d = sisa <= 60000 ? Math.ceil(sisa / 1000) : 0; if (d !== this.state.diam) this.setState({ diam: d }); } return sisa > 0; };
+    // Diperiksa dulu, supaya sentuhan pertama setelah lama ditinggal tidak memperpanjang waktunya.
+    const gerak = () => { if (this.usai || !cek()) return; if (this.state.diam || Date.now() - tulis > 3000) { catatAktif(); tulis = Date.now(); if (this.state.diam) this.setState({ diam: 0 }); } };
+    ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'touchmove', 'scroll'].forEach((e) => addEventListener(e, gerak, { capture: true, passive: true }));
+    setInterval(() => { if (!this.usai) cek(); }, 1000);
+    ['visibilitychange', 'pageshow', 'focus'].forEach((e) => addEventListener(e, () => { if (!this.usai && !document.hidden) cek(); }, true));
+  }
+  // Catatan yang belum terkirim tetap di perangkat dan dikirim setelah akun yang sama masuk lagi.
+  habis() {
+    if (this.usai) return;
+    this.usai = true; lokal.tulis('planner2027.habis', true); this.setState({ akses: 'cek', lembar: null, sapa: false, diam: 0 });
+    Pintu.keluar().catch(() => location.reload());
   }
   async keluar() {
     if (Simpan.menunggu()) { this.kabari('Masih ada catatan yang belum terkirim. Sambungkan internet dulu, lalu keluar.'); return; }
@@ -571,6 +594,7 @@ class App extends Component {
       </main>
       ${s.sapa && (this.D.atur.umum || Simpan.status() !== 'memuat') ? html`<${Sapaan} nama=${A.nama} f=${f} ringkas=${this.ringkas(hk)} tutup=${() => this.setState({ sapa: false })} />` : null}
       ${s.lembar ? html`<${Lembar} key=${s.lembar.id} isi=${s.lembar} tutup=${() => this.setState({ lembar: null })} />` : null}
+      ${s.diam ? html`<div class="kabar atas" role="status" aria-live="off"><div><span>Keluar otomatis dalam ${s.diam} detik. <strong>Sentuh layar untuk tetap masuk.</strong></span></div></div>` : null}
       <div class="kabar" role="status">${s.kabar ? html`<div><span>${s.kabar.t}</span>${s.kabar.urung ? html`<button onClick=${s.kabar.urung}>Urungkan</button>` : null}</div>` : null}</div>
     </div>`;
   }

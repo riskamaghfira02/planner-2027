@@ -149,6 +149,7 @@ dialog form { padding: 22px; } dialog label { margin: 14px 0 6px; }
 .aksi { display: flex; gap: 8px; margin-top: 22px; } .aksi .isi { flex: 1; }
 .salah { margin: 14px 0 0; font-weight: 600; }
 .kabar { position: fixed; left: 0; right: 0; bottom: 24px; z-index: 3; display: grid; place-items: center; padding: 0 16px; pointer-events: none; }
+.kabar.atas { top: max(16px, env(safe-area-inset-top)); bottom: auto; z-index: 9; } .kabar.atas div { padding: 10px 18px; }
 .kabar div { pointer-events: auto; display: flex; align-items: center; gap: 14px; max-width: 100%; padding: 6px 8px 6px 18px; min-height: 52px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 15px; } .kabar span { overflow-wrap: anywhere; } .kabar button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: inherit; font-weight: 700; text-decoration: underline; }
 
 .gerbang, .sapaan { background: linear-gradient(var(--sky1), var(--sky2) 80%); color: var(--hi); display: grid; place-content: center; justify-items: center; padding: 24px 18px; }

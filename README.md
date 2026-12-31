@@ -2,6 +2,8 @@
 
 Planner harian berbahasa Indonesia: tugas dan kalender Masehi–Hijriah, ibadah dan 30 juz Al-Qur'an, jurnal, master plan, dan keuangan. Bisa dipasang di HP dan laptop, bisa dibuka tanpa internet, dan datanya sama di semua perangkat.
 
+Demi keamanan, planner keluar otomatis setelah 5 menit tanpa aktivitas, termasuk saat ditutup. Masuk lagi perlu internet. Lamanya diatur di `BATAS_DIAM` dalam `app.js`.
+
 Aplikasinya disajikan oleh GitHub Pages. Login dan catatan disimpan di Firebase (paket gratis Spark).
 
 ## Menyambungkan Firebase (sekali saja)
