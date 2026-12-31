@@ -127,10 +127,16 @@ const catatAktif = () => lokal.tulis(KUNCI_AKTIF, Date.now());
 const sisaDiam = () => { const t = lokal.baca(KUNCI_AKTIF, null); return t ? BATAS_DIAM - Math.max(0, Date.now() - t) : BATAS_DIAM; };
 
 class Masuk extends Component {
-  constructor() { super(); this.state = { cara: 'masuk', nama: '', email: '', sandi: '', salah: '', kabar: lokal.baca('planner2027.habis', false) ? 'Anda keluar otomatis karena 5 menit tidak ada aktivitas. Silakan masuk lagi.' : '', sibuk: false }; lokal.tulis('planner2027.habis', null); }
+  constructor() { super(); this.state = { cara: 'masuk', nama: '', salah: '', kabar: lokal.baca('planner2027.habis', false) ? 'Anda keluar otomatis karena 5 menit tidak ada aktivitas. Silakan masuk lagi.' : '', sibuk: false }; lokal.tulis('planner2027.habis', null); }
+  // Meminta browser menawarkan penyimpanan kata sandi. Planner sendiri tidak pernah menyimpannya.
+  // Safari belum punya perintah ini, tetapi menawarkannya sendiri dari isian formulir.
+  tawarkanSimpan(id, password) {
+    try { if (window.PasswordCredential) navigator.credentials.store(new PasswordCredential({ id, password })).catch(() => {}); } catch (x) { /* tidak didukung */ }
+  }
   async kirim(e) {
     e.preventDefault();
-    const { cara, email, sandi, nama } = this.state;
+    // Dibaca langsung dari isian, karena kata sandi yang diisikan browser tidak selalu dikabarkan ke halaman.
+    const { cara, nama } = this.state, isi = (n) => { const x = e.currentTarget.elements[n]; return x ? x.value : ''; }, email = isi('username'), sandi = isi('password');
     if (!email.trim()) return this.setState({ salah: 'Email belum diisi.' });
     if (cara !== 'lupa' && !sandi) return this.setState({ salah: 'Kata sandi belum diisi.' });
     this.setState({ sibuk: true, salah: '', kabar: '' }); catatAktif();
@@ -138,17 +144,18 @@ class Masuk extends Component {
       if (cara === 'lupa') { await Pintu.lupa(email.trim()); this.setState({ kabar: 'Kalau email itu terdaftar, tautan untuk membuat kata sandi baru sudah dikirim. Cek juga folder spam.', sibuk: false }); }
       else if (cara === 'daftar') { if (nama.trim()) lokal.tulis('planner2027.namaBaru', nama.trim()); await Pintu.daftar(email.trim(), sandi); }
       else await Pintu.masuk(email.trim(), sandi);
+      if (cara !== 'lupa') this.tawarkanSimpan(email.trim(), sandi);
     } catch (x) { lokal.tulis('planner2027.namaBaru', null); this.setState({ salah: Pintu.pesan(x), sibuk: false }); }
   }
   render(_, s) {
-    const set = (k) => (e) => this.setState({ [k]: e.target.value, salah: '' }), ke = (cara) => () => this.setState({ cara, salah: '', kabar: '' });
-    return html`<main class="gerbang"><form onSubmit=${(e) => this.kirim(e)}>
+    const set = (k) => (e) => this.setState({ [k]: e.target.value, salah: '' }), bersih = () => { if (s.salah) this.setState({ salah: '' }); }, ke = (cara) => () => this.setState({ cara, salah: '', kabar: '' });
+    return html`<main class="gerbang"><form method="post" onSubmit=${(e) => this.kirim(e)}>
       <h1>Planner 2027</h1>
       <p>${{ masuk: 'Masuk untuk membuka planner Anda.', daftar: 'Buat akun sekali saja, lalu pakai di HP dan laptop.', lupa: 'Tulis email Anda. Kami kirim tautan untuk membuat kata sandi baru.' }[s.cara]}</p>
       ${Pintu.tersambung ? null : html`<p class="salah" role="alert">Planner belum disambungkan ke penyimpanan. Isi config.js mengikuti petunjuk di README.</p>`}
       ${s.cara === 'daftar' ? html`<label for="mNama">Nama panggilan</label><input id="mNama" value=${s.nama} onInput=${set('nama')} autocomplete="nickname" />` : null}
-      <label for="mEmail">Email</label><input id="mEmail" type="email" value=${s.email} onInput=${set('email')} autocomplete="username" />
-      ${s.cara === 'lupa' ? null : html`<label for="mSandi">Kata sandi</label><input id="mSandi" type="password" value=${s.sandi} onInput=${set('sandi')} autocomplete=${s.cara === 'daftar' ? 'new-password' : 'current-password'} />`}
+      <label for="mEmail">Email</label><input id="mEmail" name="username" type="email" onInput=${bersih} autocomplete="username" autocapitalize="none" spellcheck=${false} />
+      ${s.cara === 'lupa' ? null : html`<label for="mSandi">Kata sandi</label><input id="mSandi" name="password" type="password" onInput=${bersih} autocomplete=${s.cara === 'daftar' ? 'new-password' : 'current-password'} />`}
       ${s.salah ? html`<p class="salah" role="alert">${s.salah}</p>` : null}${s.kabar ? html`<p role="status">${s.kabar}</p>` : null}
       <button class="utama lebar" disabled=${s.sibuk || !Pintu.tersambung}>${s.sibuk ? 'Sebentar…' : { masuk: 'Masuk', daftar: 'Buat akun', lupa: 'Kirim tautan' }[s.cara]}</button>
       <div class="antara">${s.cara === 'masuk' ? html`<button type="button" class="tautan" onClick=${ke('daftar')}>Buat akun baru</button><button type="button" class="tautan" onClick=${ke('lupa')}>Lupa kata sandi</button>` : html`<button type="button" class="tautan" onClick=${ke('masuk')}>Kembali ke Masuk</button>`}</div>
