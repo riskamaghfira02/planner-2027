@@ -124,6 +124,7 @@ header.penuh { min-height: 506px; }
 .batang { display: flex; flex-direction: column; gap: 10px; } .satu { height: 14px; border-radius: 7px; }
 .kisi { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; margin-top: 14px; }
 .kartu { background: var(--card); border-radius: 18px; padding: 18px 20px 20px; } .kartu .data { font-size: 14px; } .kartu .antara { flex-wrap: nowrap; } .kartu .sub { margin: 4px 0 0; font-size: 14px; } .nm { font-size: 17px; overflow-wrap: anywhere; }
+.ketP { margin: 8px 0 0; font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
 .sisa { font: 600 31px/1.15 'Reem Kufi', sans-serif; }
 .tabung { padding: 12px 0; } .tabung .jalur { margin: 8px 0 0; } .tabung .antara { flex-wrap: nowrap; }
 .aset { display: flex; align-items: center; gap: 12px; padding: 4px 0; } .aset span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

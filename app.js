@@ -249,17 +249,19 @@ class App extends Component {
   lbrUang(jenis, id) {
     const u = id ? this.D.uang[id] : {};
     const J = (x) => (v) => v.jenis === x;
-    this.buka({ judul: id ? 'Ubah catatan' : 'Catatan keuangan baru', nilai: { jenis, n: u.n || '', jumlah: ribuan(u.jumlah), bulan: ribuan(u.bulan), bayar: ribuan(u.bayar), tuju: ribuan(u.tuju) },
-      kolom: [...(id ? [] : [{ k: 'jenis', l: 'Jenis', jenis: 'pilih', isi: [['utang', 'Utang'], ['tabungan', 'Tabungan'], ['aset', 'Aset']] }]),
-        { k: 'n', l: 'Nama', p: 'Contoh: Dana darurat' },
-        { k: 'jumlah', l: (v) => ({ utang: 'Jumlah utang seluruhnya (Rp)', tabungan: 'Saldo sekarang (Rp)', aset: 'Perkiraan nilai (Rp)' }[v.jenis]), jenis: 'uang' },
+    this.buka({ judul: id ? 'Ubah catatan' : 'Catatan keuangan baru', nilai: { jenis, n: u.n || '', jumlah: ribuan(u.jumlah), bulan: ribuan(u.bulan), bayar: ribuan(u.bayar), tuju: ribuan(u.tuju), tgl: id ? u.tgl || '' : kunci(new Date()), ket: u.ket || '' },
+      kolom: [...(id ? [] : [{ k: 'jenis', l: 'Jenis', jenis: 'pilih', isi: [['utang', 'Utang'], ['piutang', 'Piutang (uang saya yang dipinjam orang)'], ['tabungan', 'Tabungan'], ['aset', 'Aset']] }]),
+        { k: 'n', l: (v) => v.jenis === 'piutang' ? 'Siapa yang meminjam?' : 'Nama', p: jenis === 'piutang' ? 'Nama peminjam' : 'Contoh: Dana darurat' },
+        { k: 'jumlah', l: (v) => ({ utang: 'Jumlah utang seluruhnya (Rp)', piutang: 'Jumlah yang dipinjam (Rp)', tabungan: 'Saldo sekarang (Rp)', aset: 'Perkiraan nilai (Rp)' }[v.jenis]), jenis: 'uang' },
         { k: 'bayar', l: 'Yang sudah dibayar (Rp)', jenis: 'uang', p: '0', bila: J('utang') }, { k: 'bulan', l: 'Cicilan per bulan (Rp)', jenis: 'uang', bila: J('utang') },
+        { k: 'bayar', l: 'Yang sudah dikembalikan (Rp)', jenis: 'uang', p: '0', bila: J('piutang') }, { k: 'tgl', l: 'Tanggal dipinjam, boleh dikosongkan', jenis: 'date', bila: J('piutang') }, { k: 'ket', l: 'Catatan, boleh dikosongkan', p: 'Contoh: untuk biaya sekolah', bila: J('piutang') },
         { k: 'tuju', l: 'Target tabungan (Rp), boleh dikosongkan', jenis: 'uang', bila: J('tabungan') }],
       simpan: (v) => {
-        if (!v.n.trim()) return 'Nama belum diisi.';
+        if (!v.n.trim()) return v.jenis === 'piutang' ? 'Nama peminjam belum diisi.' : 'Nama belum diisi.';
         const x = { jenis: v.jenis, n: v.n.trim(), jumlah: angka(v.jumlah) };
         if (v.jenis !== 'tabungan' && !x.jumlah) return 'Jumlahnya belum diisi.';
         if (v.jenis === 'utang') { x.bulan = angka(v.bulan); x.bayar = angka(v.bayar); if (!x.bulan) return 'Cicilan per bulan belum diisi.'; if (x.bayar > x.jumlah) return 'Yang sudah dibayar lebih besar dari jumlah utangnya.'; }
+        if (v.jenis === 'piutang') { x.bayar = angka(v.bayar); x.tgl = v.tgl; x.ket = v.ket.trim(); if (x.bayar > x.jumlah) return 'Yang sudah dikembalikan lebih besar dari jumlah yang dipinjam.'; }
         if (v.jenis === 'tabungan') x.tuju = angka(v.tuju);
         if (id) Simpan.ubah('uang', id, x); else Simpan.tambah('uang', { ...x, buat: Date.now() });
       }, hapus: id ? () => this.hapus('uang', id, u.n) : null });
@@ -274,6 +276,19 @@ class App extends Component {
         if (utang) { if (n > sisa) return 'Lebih besar dari sisa utang, ' + rupiah(sisa) + '.'; Simpan.ubah('uang', id, { bayar: (kini.bayar || 0) + n }); this.kabari('Pembayaran ' + rupiah(n) + ' dicatat.', () => { Simpan.ubah('uang', id, { bayar: kini.bayar || 0 }); this.setState({ kabar: null }); }); return; }
         if (v.arah === 'ambil' && n > kini.jumlah) return 'Lebih besar dari saldo, ' + rupiah(kini.jumlah) + '.';
         Simpan.ubah('uang', id, { jumlah: kini.jumlah + (v.arah === 'ambil' ? -n : n) });
+      } });
+  }
+
+  lbrPiutang(id) {
+    const u = this.D.uang[id], sisa = Math.max(0, u.jumlah - (u.bayar || 0));
+    this.buka({ judul: 'Pinjaman ' + u.n, nilai: { arah: sisa ? 'kembali' : 'tambah', v: ribuan(sisa || '') },
+      kolom: [{ k: 'arah', l: 'Jenis', jenis: 'pilih', isi: [['kembali', 'Mengembalikan uang saya'], ['tambah', 'Meminjam lagi']] }, { k: 'v', l: 'Jumlah (Rp)', jenis: 'uang' }],
+      simpan: (v) => {
+        const n = angka(v.v), kini = this.D.uang[id], kembali = v.arah === 'kembali', lama = { jumlah: kini.jumlah, bayar: kini.bayar || 0 };
+        if (!n) return 'Jumlahnya belum diisi.';
+        if (kembali && n > lama.jumlah - lama.bayar) return 'Lebih besar dari sisa pinjaman, ' + rupiah(lama.jumlah - lama.bayar) + '.';
+        Simpan.ubah('uang', id, kembali ? { bayar: lama.bayar + n } : { jumlah: lama.jumlah + n });
+        this.kabari((kembali ? 'Pengembalian ' : 'Pinjaman ') + rupiah(n) + ' dicatat.', () => { Simpan.ubah('uang', id, lama); this.setState({ kabar: null }); });
       } });
   }
 
@@ -409,14 +424,21 @@ class App extends Component {
 
   layarUang() {
     const U = this.uang('utang').map(([id, u]) => [id, u, this.hutang(u)]), T = this.uang('tabungan'), A = this.uang('aset'), kini = this.state.kini;
-    const sA = A.reduce((n, [, x]) => n + x.jumlah, 0), sT = T.reduce((n, [, x]) => n + x.jumlah, 0), sU = U.reduce((n, x) => n + x[2].sisa, 0), mx = Math.max(sA, sT, sU, 1);
+    const sA = A.reduce((n, [, x]) => n + x.jumlah, 0), sT = T.reduce((n, [, x]) => n + x.jumlah, 0), sU = U.reduce((n, x) => n + x[2].sisa, 0);
+    // Yang belum kembali di depan, yang sudah lunas di belakang.
+    const P = this.uang('piutang').map(([id, u]) => [id, u, Math.max(0, u.jumlah - (u.bayar || 0))]).sort((a, b) => !a[2] - !b[2]), sP = P.reduce((n, x) => n + x[2], 0), nP = P.filter((x) => x[2]).length, mx = Math.max(sA, sT, sP, sU, 1);
     const Pensil = (j, id, n) => html`<button class="pensil" onClick=${() => this.lbrUang(j, id)} aria-label=${'Ubah ' + n}><${Ikon} d=${I.ubah} u=${18} /></button>`;
-    return html`<section class="pita dua tengah"><div><h2 class="kecilH">Kekayaan bersih</h2><div class="bersih">${rupiah(sA + sT - sU)}</div><div>Aset ditambah tabungan, dikurangi sisa utang</div></div>
-      <div class="batang">${[['Aset', sA, 'acc'], ['Tabungan', sT, 'acc'], ['Sisa utang', sU, 'ink']].map(([n, v, c]) => html`<div><div class="data"><span>${n}</span><strong>${rupiah(v)}</strong></div><div class="satu" style=${{ width: v ? Math.max(1, v / mx * 100) + '%' : '3px', background: 'var(--' + c + ')' }}></div></div>`)}</div></section>
+    return html`<section class="pita dua tengah"><div><h2 class="kecilH">Kekayaan bersih</h2><div class="bersih">${rupiah(sA + sT + sP - sU)}</div><div>Aset, tabungan, dan piutang, dikurangi sisa utang</div></div>
+      <div class="batang">${[['Aset', sA, 'acc'], ['Tabungan', sT, 'acc'], ['Piutang', sP, 'acc'], ['Sisa utang', sU, 'ink']].map(([n, v, c]) => html`<div><div class="data"><span>${n}</span><strong>${rupiah(v)}</strong></div><div class="satu" style=${{ width: v ? Math.max(1, v / mx * 100) + '%' : '3px', background: 'var(--' + c + ')' }}></div></div>`)}</div></section>
     <section class="ruang"><div class="antara"><h2>Utang yang harus dilunasi</h2><button class="garis" onClick=${() => this.lbrUang('utang')}>Tambah utang</button></div>
       ${U.length ? html`<div class="kisi">${U.map(([id, u, h]) => { const e = new Date(kini.getFullYear(), kini.getMonth() + h.n, 1); return html`<div class="kartu" key=${id}><div class="antara"><strong class="nm">${u.n}</strong>${Pensil('utang', id, u.n)}</div><div class="sub">Sisa utang</div><div class="sisa">${rupiah(h.sisa)}</div><${Jalur} v=${persen(u.jumlah - h.sisa, u.jumlah)} />
         <div class="data"><span>Jumlah utang</span><strong>${rupiah(u.jumlah)}</strong></div><div class="data"><span>Cicilan per bulan</span><strong>${rupiah(u.bulan)}</strong></div><div class="data"><span>Sisa cicilan</span><strong>${h.n} dari ${h.semua} bulan</strong></div><div class="data"><span>Perkiraan lunas</span><strong>${h.n ? BLN[e.getMonth()] + ' ' + e.getFullYear() : 'Sudah lunas'}</strong></div>
         <button class="utama lebar" disabled=${!h.n || !Simpan.siap()} onClick=${() => this.lbrNominal(id, true)}>${h.n ? 'Catat pembayaran' : 'Lunas, alhamdulillah'}</button></div>`; })}</div>` : html`<${Kosong}>Belum ada utang yang dicatat. Isi jumlah dan cicilannya, sisa dan lama pelunasan dihitung otomatis.<//>`}</section>
+    <section class="ruang tanpa"><div class="antara"><h2>Piutang, uang saya yang dipinjam</h2><button class="garis" onClick=${() => this.lbrUang('piutang')}>Tambah piutang</button></div>
+      ${P.length ? html`<div class="jumlah">${rupiah(sP)}</div><div class="sub">${nP ? 'Belum kembali, dari ' + nP + ' orang' : 'Semua sudah kembali, alhamdulillah'}</div>
+      <div class="kisi">${P.map(([id, u, sisa]) => html`<div class="kartu" key=${id}><div class="antara"><strong class="nm">${u.n}</strong>${Pensil('piutang', id, u.n)}</div><div class="sub">Belum dikembalikan</div><div class="sisa">${rupiah(sisa)}</div><${Jalur} v=${persen(u.bayar || 0, u.jumlah)} />
+        <div class="data"><span>Dipinjam</span><strong>${rupiah(u.jumlah)}</strong></div><div class="data"><span>Sudah dikembalikan</span><strong>${rupiah(u.bayar || 0)}</strong></div>${u.tgl ? html`<div class="data"><span>Tanggal dipinjam</span><strong>${(([y, m, d]) => +d + ' ' + BLN[m - 1].slice(0, 3) + ' ' + y)(u.tgl.split('-'))}</strong></div>` : null}${u.ket ? html`<p class="ketP">${u.ket}</p>` : null}
+        <button class=${(sisa ? 'utama' : 'garis') + ' lebar'} disabled=${!Simpan.siap()} onClick=${() => this.lbrPiutang(id)}>${sisa ? 'Catat pengembalian' : 'Sudah lunas. Pinjam lagi?'}</button></div>`)}</div>` : html`<${Kosong}>Belum ada yang meminjam uang Anda. Catat nama dan jumlahnya, sisa dan totalnya dihitung otomatis.<//>`}</section>
     <section class="ruang dua atas tanpa">
       <div><div class="antara"><h2>Tabungan</h2><button class="garis" onClick=${() => this.lbrUang('tabungan')}>Tambah tabungan</button></div>
         ${T.length ? T.map(([id, x]) => html`<div class="tabung" key=${id}><div class="antara"><div><strong>${x.n}</strong><div class="sub">${rupiah(x.jumlah)}${x.tuju ? ' dari ' + rupiah(x.tuju) : ''}</div></div><div class="deret rapat"><button class="garis" disabled=${!Simpan.siap()} onClick=${() => this.lbrNominal(id, false)} aria-label=${'Isi atau ambil ' + x.n}>Isi / ambil</button>${Pensil('tabungan', id, x.n)}</div></div>${x.tuju ? html`<${Jalur} v=${persen(x.jumlah, x.tuju)} />` : null}</div>`) : html`<${Kosong}>Belum ada tabungan. Bisa untuk dana darurat, umrah, atau kurban.<//>`}</div>
