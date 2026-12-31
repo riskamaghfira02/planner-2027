@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Setiap orang hanya bisa membaca dan menulis catatannya sendiri.
+    match /pengguna/{uid}/{sisa=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
