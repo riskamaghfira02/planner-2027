@@ -1,6 +1,6 @@
 // Menyimpan aplikasi di perangkat supaya bisa dibuka tanpa internet.
-const SIMPANAN = 'planner-2';
-const INTI = ['./', 'gaya.css', 'config.js', 'preact-htm.js', 'isi.js', 'bunga.js', 'waktu.js', 'pintu.js', 'simpan.js', 'app.js', 'manifest.webmanifest', 'ikon/192.png',
+const SIMPANAN = 'planner-3';
+const INTI = ['./', 'gaya.css', 'config.js', 'preact-htm.js', 'isi.js', 'bunga.js', 'waktu.js', 'pintu.js', 'simpan.js', 'app.js', 'dzikir.json', 'manifest.webmanifest', 'ikon/192.png',
   'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-firestore-compat.js', ...Array.from({ length: 30 }, (_, i) => 'juz/juz-' + (i + 1) + '.json')];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(SIMPANAN).then((c) => c.addAll(INTI.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('planner-') && n !== SIMPANAN).map((n) => caches.delete(n)))).then(() => self.clients.claim())));

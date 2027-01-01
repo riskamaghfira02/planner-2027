@@ -14,6 +14,8 @@ const SARAN = ['Shalat Dhuha', 'Shalat Tahajud', 'Dzikir pagi dan petang', 'Sede
 const HATI = ['Lapang', 'Bersyukur', 'Biasa', 'Lelah', 'Berat'];
 const ISIAN = [['syukur', 'Yang saya syukuri', 'Hal kecil juga boleh', 2], ['cerita', 'Cerita hari ini', 'Apa yang terjadi, dan apa yang saya rasakan?', 5], ['belajar', 'Pelajaran yang saya petik', 'Apa yang akan saya lakukan berbeda?', 2], ['doa', 'Doa untuk besok', 'Ya Allah, …', 2]];
 const besar = (s) => s[0].toUpperCase() + s.slice(1);
+// Bacaan dzikir dan ratib. Teksnya di dzikir.json, dengan kunci yang sama.
+const WIRID = [['pagi', 'Dzikir pagi', 'Setelah Subuh sampai matahari terbit'], ['petang', 'Dzikir petang', 'Setelah Ashar sampai Maghrib'], ['haddad', 'Ratib Al-Haddad', 'Disusun Habib Abdullah bin Alawi Al-Haddad'], ['attas', 'Ratib Al-Attas', 'Disusun Habib Umar bin Abdurrahman Al-Attas']];
 const tglPendek = (k) => { const [y, m, d] = k.split('-'); return +d + ' ' + BLN[m - 1].slice(0, 3) + ' ' + y; };
 // Uang yang sudah dibayar = 'bayar' (sebelum ada riwayat) + setiap pembayaran bertanggal di 'cicil'.
 const cicilan = (u) => Object.entries(u.cicil || {}).filter(([, c]) => !c.hapus).sort(([, a], [, b]) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.buat - b.buat));
@@ -185,8 +187,8 @@ class App extends Component {
   }
   dariHash() {
     const [l, p] = location.hash.slice(1).split('-');
-    const layar = NAV.some((n) => n[0] === l) || l === 'baca' || l === 'akun' ? l : 'home';
-    return layar === 'baca' ? { layar, hal: Math.max(1, Math.min(604, +p || 1)) } : { layar };
+    const layar = NAV.some((n) => n[0] === l) || l === 'baca' || l === 'akun' || (l === 'wirid' && WIRID.some((x) => x[0] === p)) ? l : 'home';
+    return layar === 'wirid' ? { layar, wirid: p } : layar === 'baca' ? { layar, hal: Math.max(1, Math.min(604, +p || 1)) } : { layar };
   }
   componentDidMount() {
     Simpan.dengar(() => this.forceUpdate());
@@ -204,11 +206,11 @@ class App extends Component {
     });
     addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.ajak = e; this.setState({ pasang: 'web' }); });
     addEventListener('appinstalled', () => this.setState({ pasang: 'installed' }));
-    addEventListener('hashchange', () => { this.setState(this.dariHash(), () => { if (this.state.layar === 'baca') this.muat(this.juzDari(this.state.hal)); }); scrollTo(0, 0); });
+    addEventListener('hashchange', () => { this.setState(this.dariHash(), () => { if (this.state.layar === 'baca') this.muat(this.juzDari(this.state.hal)); if (this.state.layar === 'wirid') this.muatDzikir(); }); scrollTo(0, 0); });
     addEventListener('resize', () => this.setState({ w: window.innerWidth }));
     // Ganti hari dan suasana saat halaman dibiarkan terbuka.
     setInterval(() => { const n = new Date(), lama = kunci(this.state.kini); this.setState((s) => ({ kini: n, pilih: s.pilih === lama ? kunci(n) : s.pilih })); }, 30000);
-    if (this.state.layar === 'baca') this.muat(this.juzDari(this.state.hal));
+    if (this.state.layar === 'baca') this.muat(this.juzDari(this.state.hal)); if (this.state.layar === 'wirid') this.muatDzikir();
     this.desktop();
   }
   async desktop() {
@@ -229,6 +231,11 @@ class App extends Component {
       const d = await x.json();
       this.setState((s) => ({ juz: { ...s.juz, [j]: d } }));
     } catch (e) { this.setState({ juzGalat: j }); }
+  }
+  async muatDzikir() {
+    if (this.state.dz) return;
+    this.setState({ dzGalat: false });
+    try { const x = await fetch('dzikir.json'); if (!x.ok) throw new Error('gagal'); const dz = await x.json(); this.setState({ dz }); } catch (e) { this.setState({ dzGalat: true }); }
   }
   kabari(t, urung) { clearTimeout(this.tk); this.setState({ kabar: { t, urung } }); this.tk = setTimeout(() => this.setState({ kabar: null }), 7000); }
   hapus(k, id, nama) {
@@ -466,6 +473,7 @@ class App extends Component {
         ${S.length < 3 ? html`<div class="pilihan">${SARAN.filter((s) => !sudah.has(s)).map((s) => html`<button class="kecil" onClick=${() => tambahS(s)}>+ ${s}</button>`)}</div>` : null}
         <${Cepat} id="iSunnah" label="Amalan baru" p="Amalan lain" tombol="Tambah" simpan=${tambahS} /></div>
     </section>
+    <section class="ruang tanpa"><h2>Dzikir dan ratib</h2><div class="wirid">${WIRID.map(([k, n, ket]) => { const on = !!(H.wirid || {})[k]; return html`<button key=${k} class=${on ? 'penuh' : ''} onClick=${() => this.pergi('wirid-' + k)}><b>${n}</b>${ket}<span>${on ? 'Sudah dibaca hari ini' : 'Buka bacaan'}</span></button>`; })}</div></section>
     <section class="pita">
       <div class="dua bawah"><div><h2>Target baca Al-Qur'an</h2>
           <div class="besar"><span>${A.halaman}</span> dari 604 halaman</div><${Jalur} v=${persen(A.halaman, 604)} />
@@ -532,6 +540,28 @@ class App extends Component {
     </section>`;
   }
 
+  // Hitungan per bacaan disimpan di perangkat dan mulai dari nol setiap hari; tanda selesainya ikut tersimpan online.
+  hitungWirid() { const x = lokal.baca('planner2027.wirid', null); return x && x.tgl === kunci(this.state.kini) ? x : { tgl: kunci(this.state.kini) }; }
+  ketukWirid(k, i, L) {
+    const x = this.hitungWirid(), c = { ...(x[k] || {}) }, hk = kunci(this.state.kini); c[i] = (c[i] || 0) >= L[i].n ? 0 : (c[i] || 0) + 1;
+    lokal.tulis('planner2027.wirid', { ...x, [k]: c }); this.forceUpdate();
+    if (c[i] === L[i].n && navigator.vibrate) navigator.vibrate(30);
+    if (L.every((b, q) => (c[q] || 0) >= b.n) && !(this.hari(hk).wirid || {})[k]) { Simpan.ubah('hari', hk, { wirid: { [k]: true } }); this.kabari('Alhamdulillah, ' + WIRID.find((w) => w[0] === k)[1] + ' selesai.'); }
+  }
+  layarWirid() {
+    const { wirid: k, dz, dzGalat, terjemah, huruf, kini } = this.state, W = WIRID.find((x) => x[0] === k), L = dz && dz[k], c = this.hitungWirid()[k] || {}, hk = kunci(kini), on = !!(this.hari(hk).wirid || {})[k];
+    const ukur = (n) => { const f = Math.max(22, Math.min(54, huruf + n)); lokal.tulis('planner2027.huruf', f); this.setState({ huruf: f }); }, beres = L ? L.filter((b, i) => (c[i] || 0) >= b.n).length : 0;
+    return html`<section class="pita alat"><button class="garis" onClick=${() => this.pergi('ibadah')}>Kembali</button>
+      <div class="judul"><h1>${W[1]}</h1><div>${L ? beres + ' dari ' + L.length + ' bacaan' : W[2]}</div></div>
+      <div class="deret"><button class="garis" aria-pressed=${terjemah} onClick=${() => { lokal.tulis('planner2027.terjemah', !terjemah); this.setState({ terjemah: !terjemah }); }}>Terjemahan</button><button class="garis" onClick=${() => ukur(-4)} aria-label="Perkecil huruf Arab">A−</button><button class="garis" onClick=${() => ukur(4)} aria-label="Perbesar huruf Arab">A+</button></div></section>
+    <section class="ruang"><div class="mushaf">
+      ${L ? L.map((b, i) => { const h = Math.min(b.n, c[i] || 0), sudah = h >= b.n; return html`<article class=${'bacaan' + (sudah ? ' sudah' : '')} key=${k + i}><div class="antara"><h2>${i + 1}. ${b.j}</h2><span class="kali">${b.n}x</span></div>
+          <div lang="ar" dir="rtl" class="ar" style=${{ fontSize: huruf + 'px' }}>${b.ar}</div>${terjemah ? html`<p>${b.id}</p>` : null}${b.c || b.r ? html`<p class="catat">${[b.c, b.r].filter(Boolean).join(' ')}</p>` : null}
+          <button class=${(sudah ? 'garis' : 'utama') + ' lebar'} onClick=${() => this.ketukWirid(k, i, L)} aria-label=${sudah ? b.j + ' selesai, ketuk untuk mengulang' : 'Hitung ' + b.j + ', ' + h + ' dari ' + b.n}>${sudah ? 'Selesai, ulangi?' : b.n === 1 ? 'Sudah dibaca' : html`Hitung <strong class="angka">${h} / ${b.n}</strong>`}</button></article>`; })
+      : dzGalat ? html`<div class="tunggu"><p>Bacaan belum berhasil dibuka. Periksa koneksi internet.</p><button class="utama" onClick=${() => this.muatDzikir()}>Coba lagi</button></div>` : html`<p class="tunggu">Membuka bacaan…</p>`}
+      ${L ? html`<div class="ujungHal"><button class="garis" onClick=${() => this.pergi('ibadah')}>Kembali ke Ibadah</button><button class="utama" aria-pressed=${on} onClick=${() => Simpan.ubah('hari', hk, { wirid: { [k]: !on } })}>${on ? 'Selesai hari ini. Batalkan?' : 'Tandai selesai hari ini'}</button></div>
+      <p class="catat tengahkan">${k === 'pagi' || k === 'petang' ? 'Teks dan terjemahan: dua-dhikr oleh Fitrahive (lisensi MIT).' : 'Jumlah dan susunan bacaan bisa sedikit berbeda antar majelis. Ikuti guru atau kitab yang biasa Anda pakai.'} Ayat Al-Qur'an: The Noble Qur'an Encyclopedia, melalui quran-json (CC BY 4.0).</p>` : null}</div></section>`;
+  }
   baca() {
     const { hal, terjemah, huruf, juzGalat } = this.state, j = this.juzDari(hal), B = this.state.juz[j], A = this.A, hs = JP[j - 1], he = j === 30 ? 604 : JP[j] - 1;
     // Beberapa halaman terbagi di dua juz, jadi bagian akhir juz sebelumnya ikut diambil.
@@ -584,19 +614,19 @@ class App extends Component {
     const A = this.A = { halaman: u.halaman || 0, target: u.target || 4, khatam: u.khatam || 0, kota: u.kota || kotaBawaan(), geserHijriah: u.geserHijriah || 0, nama: u.nama || '' };
     const kota = cariKota(A.kota), jm = this.jam = jamShalat(s.kini, kota), mk = menitKota(kota), ni = jm.findIndex((x) => x > mk), sh = this.hari(hk).shalat || {}, mekar = SHALAT.map((_, i) => !!sh['s' + i]);
     const [sa, sb] = this.statusSimpan(), masalah = Simpan.galat() || (Simpan.status() === 'tidakada' ? 'Planner belum tersambung ke penyimpanan online. Muat ulang halaman ini, dan pastikan Anda sudah masuk.' : '');
-    const aktif = (k) => L === k || (L === 'baca' && k === 'ibadah') ? 'page' : undefined;
+    const aktif = (k) => L === k || ((L === 'baca' || L === 'wirid') && k === 'ibadah') ? 'page' : undefined;
     return html`<div class="rangka">
       ${sempit ? null : html`<nav class="sisi" aria-label="Menu utama"><div class="merek">Planner 2027</div>${NAV.map((n) => html`<a href=${'#' + n[0]} aria-current=${aktif(n[0])}><${Ikon} d=${ICON[n[0]]} />${n[1]}</a>`)}
         <a class="awan" href="#akun" aria-current=${aktif('akun')}><${Ikon} d=${I.awan} u=${22} /><span>${sa}<small>${sb}</small></span></a>
         <div class="label">Suasana tampilan</div>${this.pilihSuasana()}</nav>`}
       <main>
-        ${L === 'baca' ? null : html`<header class=${home ? 'penuh' : ''}><${Taman} f=${f} home=${home} sempit=${sempit} w=${s.w} mekar=${mekar} />
+        ${L === 'baca' || L === 'wirid' ? null : html`<header class=${home ? 'penuh' : ''}><${Taman} f=${f} home=${home} sempit=${sempit} w=${s.w} mekar=${mekar} />
           <div class="kepala"><div class="salam">Assalamu'alaikum${A.nama ? ' ' + A.nama : ''}, selamat ${f}</div><h1>${masehi(s.kini)}</h1><div class="hijriah">${hijriah(s.kini, A.geserHijriah)}</div></div>
           ${sempit ? html`<a class="awanKecil" href="#akun" aria-label=${sa + '. Buka akun dan pengaturan'}><${Ikon} d=${I.awan} u=${22} />${Simpan.menunggu() || masalah ? html`<i></i>` : null}</a>` : null}
           ${home ? html`<div class="shalat"><div class="antara"><strong>Berikutnya ${ni < 0 ? 'Subuh besok' : SHALAT[ni] + ' pukul ' + jam(jm[ni])}</strong><span class="sub">Satu shalat, satu bunga mekar · ${mekar.filter(Boolean).length} dari 5</span></div><div class="lima">${SHALAT.map((n, i) => html`<button aria-pressed=${mekar[i]} onClick=${() => this.shalat(hk, i)}>${n}<small>${jam(jm[i])}</small></button>`)}</div></div>` : null}
         </header>`}
         ${masalah ? html`<div class="peringatan" role="status">${masalah}</div>` : null}
-        ${home ? this.home() : L === 'tugas' ? this.tugas() : L === 'ibadah' ? this.ibadah() : L === 'jurnal' ? this.layarJurnal() : L === 'plan' ? this.plan() : L === 'uang' ? this.layarUang() : L === 'baca' ? this.baca() : this.akun()}
+        ${home ? this.home() : L === 'tugas' ? this.tugas() : L === 'ibadah' ? this.ibadah() : L === 'jurnal' ? this.layarJurnal() : L === 'plan' ? this.plan() : L === 'uang' ? this.layarUang() : L === 'wirid' ? this.layarWirid() : L === 'baca' ? this.baca() : this.akun()}
         ${sempit ? html`<nav class="bawah" aria-label="Menu utama">${NAV.map((n) => html`<a href=${'#' + n[0]} aria-current=${aktif(n[0])}><${Ikon} d=${ICON[n[0]]} u=${22} />${n[2]}</a>`)}</nav>` : null}
       </main>
       ${s.sapa && (this.D.atur.umum || Simpan.status() !== 'memuat') ? html`<${Sapaan} nama=${A.nama} f=${f} ringkas=${this.ringkas(hk)} tutup=${() => this.setState({ sapa: false })} />` : null}

@@ -105,6 +105,9 @@ header.penuh { min-height: 506px; }
 .cekKotak { display: grid; place-items: center; height: 44px; padding: 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); } .cekKotak[aria-pressed=true] { background: var(--fill); border-color: var(--acc); } .cekKotak[aria-pressed=true] svg { stroke: var(--ink); }
 .daftar { margin-top: 8px; }
 #iTarget { width: 190px; }
+.wirid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.wirid button { display: flex; flex-direction: column; text-align: left; padding: 16px; border: 2px solid transparent; border-radius: 16px; background: var(--card); font-size: 14px; line-height: 1.4; } .wirid b { font: 600 21px/1.25 'Reem Kufi', sans-serif; margin-bottom: 4px; } .wirid span { margin-top: auto; padding-top: 12px; font-weight: 600; color: var(--acc); } .wirid .penuh { background: var(--fill); } .wirid .penuh span { color: inherit; }
+.bacaan { padding: 22px 0; border-bottom: 1px solid var(--line); } .bacaan h2 { font-size: 19px; } .bacaan .ar { margin: 10px 0; white-space: pre-line; } .bacaan p { margin: 8px 0 0; } .bacaan .antara { flex-wrap: nowrap; } .kali { flex: none; padding: 4px 12px; border-radius: 99px; background: var(--soft); font-weight: 600; font-size: 14px; } .bacaan.sudah .ar, .bacaan.sudah p { opacity: .6; } .angka { margin-left: 8px; font-variant-numeric: tabular-nums; }
 .juz { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .juz button { position: relative; overflow: hidden; text-align: left; min-height: 86px; padding: 10px 12px 14px; border: 2px solid transparent; border-radius: 14px; background: var(--card); font-size: 13px; font-weight: 500; line-height: 1.35; } .juz b { display: block; font: 600 21px/1.2 'Reem Kufi', sans-serif; }
 .juz .penuh { background: var(--fill); } .juz .jalan { border-color: var(--acc); } .juz i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--acc); }
@@ -165,7 +168,7 @@ dialog form { padding: 22px; } dialog label { margin: 14px 0 6px; }
   .bunga { width: 100%; padding: 0 18px; } .bunga svg { height: 92px; } .penuh .bunga { padding: 0 34px; } .penuh .bunga svg { height: 132px; }
   .lima button { font-size: 13px; } .arab { font-size: 27px; } .bersih { font-size: 38px; }
   .petak { grid-template-columns: 62px repeat(7, minmax(0, 1fr)); gap: 4px; }
-  .juz { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .juz { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wirid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bulan { margin-left: 0; } .target { flex-direction: column; align-items: stretch; } .target .nama { width: 100%; } .rentang { flex: none; }
   .ujungHal .utama { order: -1; flex: 1 1 100%; }
   .kabar { bottom: 92px; }

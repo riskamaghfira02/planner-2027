@@ -27,8 +27,8 @@ Aplikasinya disajikan oleh GitHub Pages. Login dan catatan disimpan di Firebase 
 ## Berkas
 
 - `app.js` tampilan, `simpan.js` antrean dan penyimpanan, `pintu.js` login, `waktu.js` tanggal dan jam shalat
-- `isi.js` kutipan dan warna, `juz/` teks Al-Qur'an, `sw.js` membuka tanpa internet
+- `isi.js` kutipan dan warna, `juz/` teks Al-Qur'an, `dzikir.json` dzikir dan ratib, `sw.js` membuka tanpa internet
 
 ## Sumber
 
-Teks dan terjemahan Al-Qur'an: The Noble Qur'an Encyclopedia melalui [quran-json](https://github.com/risan/quran-json) (CC BY 4.0). Pustaka: Preact dan htm, Firebase JS SDK.
+Teks dan terjemahan Al-Qur'an: The Noble Qur'an Encyclopedia melalui [quran-json](https://github.com/risan/quran-json) (CC BY 4.0). Dzikir pagi petang: [dua-dhikr](https://github.com/fitrahive/dua-dhikr) oleh Fitrahive (MIT, lihat `LISENSI-dzikir.txt`). Ratib Al-Haddad dan Ratib Al-Attas: teks Arab dicocokkan dari beberapa salinan, terjemahan ditulis untuk planner ini. Pustaka: Preact dan htm, Firebase JS SDK.
